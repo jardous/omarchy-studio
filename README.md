@@ -47,6 +47,14 @@ peak DSP load, resettable XRUN alerts and a system performance toggle.
 The [v1.1.0 source](https://github.com/jardous/omarchy-pipewire/tree/10b0db38de3323fc0c3ce646d8e403e8cf17a24f)
 documents the controls. The install command follows the repository's current branch.
 
+<img src="pipewire-clock.png" width="376" alt="PipeWire Clock 1.2 panel showing Temporary mode and Pro Audio on the SSL 2 Mk II">
+
+In version 1.2, **Persistent** saves the selected clock overrides and future
+edits for every PipeWire start. For example, save 128 frames at 48 kHz,
+switch to **Temporary**, then try 64 frames. **Next start** should still
+show 128 / 48 kHz. The top-level **Auto** button clears the saved pair and
+both live overrides. The individual Auto buttons release one field at a time.
+
 If a Git-managed installation is outdated, run `omarchy plugin update jiri.pipewire`.
 If the files have updated but the old panel is still visible, run
 `omarchy restart shell`. This reloads the desktop shell without restarting PipeWire.
@@ -236,7 +244,9 @@ check. That check does not establish stability at 64 frames.
 
 Undo only the steps you applied:
 
-- **Clock:** Choose Auto for both controls, or run the commands below.
+- **Clock:** In version 1.2, choose the top-level Auto to remove the saved
+  `~/.config/pipewire/pipewire.conf.d/90-jiri-pipewire.conf` before removing
+  the widget. The commands below release only the current session's overrides.
 - **Interface:** Restore the original profile and reconnect your ports.
   The original SSL profile here was `HiFi`.
 - **Idle policy:** Rename `ssl2-no-suspend.conf` to `ssl2-no-suspend.conf.disabled`
