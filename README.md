@@ -224,7 +224,7 @@ sounds clean, try the next smaller buffer.
 | High `B/Q` or Peak DSP near 100% | Bypass expensive effects one at a time or increase the buffer. |
 | Low `B/Q`, but `ERR` rises on wake | Compare short and long pauses using section 6. |
 | Low `B/Q`, but errors rise during steady playback | Check `W/Q`, USB connections and logs. Try a direct USB port and compare power profiles. |
-| Most errors appear on the SSL input | Check whether it drives the graph. Driver errors alone do not identify a faulty microphone or USB device. |
+| SSL input errors rise during playback | [Check which node drives the graph](#test-playback-as-the-pipewire-graph-driver), even if no tracks are armed. |
 
 Peak DSP is the busiest running node's processing time as a percentage of
 one period. It is not total CPU load. `ERR` includes XRUNs and other errors;
@@ -299,6 +299,52 @@ Both SSL error counters climbed rapidly in timer mode. Removing the timer
 override restored interrupt scheduling on this setup. Check your own
 device before choosing a mode.
 
+### Test playback as the PipeWire graph driver
+
+The SSL input can schedule the whole graph even when REAPER is only
+playing audio. In `pw-top`, the driver heads the group and followers
+appear below it with `+`. An increasing `ERR` count on the input alone
+does not identify a recording fault.
+
+On the SSL 2 Mk II in Pro Audio mode, capture had `priority.driver = 2600`
+and playback had `1600`. To test playback as the driver, raise only the
+output to `2700`. This changes which node schedules the graph. Both
+directions still share the interface clock and use interrupt scheduling.
+
+Check the output name with `wpctl status -n`. For this exact node, save
+`~/.config/wireplumber/wireplumber.conf.d/ssl2-playback-driver.conf`:
+
+```ini
+# Prefer playback over capture (2600) for the SSL 2 Mk II graph clock.
+monitor.alsa.rules = [
+  {
+    matches = [
+      { node.name = "alsa_output.usb-Solid_State_Logic_SSL_2_Mk_II-00.pro-output-0" }
+    ]
+    actions = {
+      update-props = {
+        priority.driver = 2700
+      }
+    }
+  }
+]
+```
+
+Stop recording first. Restarting WirePlumber briefly interrupts routing.
+Resume playback and check the graph:
+
+```bash
+systemctl --user restart wireplumber
+pw-top
+```
+
+Look for the SSL output heading the group with REAPER and the SSL input
+as followers. Record fresh counters after the restart. At 48 kHz and
+1024 frames with 256 frames of headroom, both SSL counters stayed at 0
+and REAPER stayed at 26 for the first four minutes. That short check
+does not establish a fix. Repeat the same passage with each driver and
+compare new errors across **all three rows** before lowering the buffer.
+
 ### Check where USB interrupts run
 
 Use the ALSA card number from `/proc/asound/cards` to find the PCI
@@ -354,6 +400,9 @@ stable buffer.
 Undo only the steps you applied:
 
 - **Plugin workers:** Close REAPER and start it from the original launcher.
+- **Graph driver:** Rename `ssl2-playback-driver.conf` to
+  `ssl2-playback-driver.conf.disabled`, run `systemctl --user restart wireplumber`
+  and verify the original driver in `pw-top` during playback.
 - **Headroom:** Remove the `api.alsa.headroom` override and restart WirePlumber.
 - **Temporary IRQ affinity:** In the same shell and boot, restore the saved
   list with `printf '%s\n' "${original:?}" | sudo tee "${affinity:?}"`.
